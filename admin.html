@@ -87,7 +87,7 @@ function cleanChat(t){
 }
 
 
-let loadId=0,counts;
+let loadId=0,counts,flash={};
 const say=t=>{$("status").textContent=t;};
 const guard=fn=>async(...a)=>{try{await fn(...a);}catch(e){say("Problem: "+e.message);}};
 
@@ -145,19 +145,24 @@ function card(b){
     }));
   };
   find.oninput=draw;draw();
+  const note=el("p",flash[b.id]||"","good");note.setAttribute("role","status");
   const save=el("button","Save"),del=el("button","Delete","alt");
-  save.onclick=guard(async()=>{
+  save.onclick=async()=>{
+    note.className="";note.textContent="Saving...";save.disabled=true;
+    try{
     words(add.value).forEach(w=>banned.add(norm(w)));
     await rpc("admin_save",{p_id:b.id,p_title:title.value.trim()||b.title,p_banned:[...banned],p_active:on.checked});
-    say("Saved: "+title.value);await refresh();
-  });
+    flash[b.id]=on.checked?"Saved. Players can see this now: open the player link to play.":"Saved, but hidden. Tick “Players can see this” and press Save to start.";
+    await refresh();
+    }catch(e){note.className="bad";note.textContent="Not saved: "+e.message;save.disabled=false;}
+  };
   let sure=false;
   del.onclick=guard(async()=>{
     if(!sure){sure=true;del.textContent="Tap again to delete";return;}
     await rpc("admin_delete",{p_id:b.id});await refresh();
   });
   const r=el("div",undefined,"row");r.append(save,del);
-  s.append(el("label","Title"),title,onL,el("p","Tap a word to ban it (struck out = banned)."),find,chips,add,r);
+  s.append(el("label","Title"),title,onL,el("p","Tap a word to ban it (struck out = banned)."),find,chips,add,r,note);
   return s;
 }
 async function refresh(){
