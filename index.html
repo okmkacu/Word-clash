@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Word Clash</title>
+<style>
+:root{--bg:#f4f5fb;--card:#fff;--ink:#161a2e;--mute:#5d6380;--line:#dfe1ee;--acc:#4338ca;--on:#fff;--bad:#b42318;--good:#067647}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1120;--card:#191c31;--ink:#eef0fb;--mute:#a3a8c3;--line:#2e3252;--acc:#a5b4fc;--on:#12132a;--bad:#ff9c91;--good:#6ce9a6}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:16px}
+main{max-width:560px;margin:auto}h1{margin:0;font-size:2rem}h2{margin:0 0 8px;font-size:1.15rem}p{margin:6px 0;color:var(--mute)}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+label{display:block;margin:12px 0 4px;font-weight:600}
+input,textarea{width:100%;font:inherit;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink)}
+button{font:inherit;font-weight:600;padding:11px 16px;border-radius:9px;border:1px solid var(--acc);background:var(--acc);color:var(--on);cursor:pointer}
+button.alt{background:transparent;color:var(--acc)}button:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line)}
+.bad{color:var(--bad)}.good{color:var(--good)}.big{font-size:2.4rem;font-weight:700;color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;max-height:260px;overflow:auto}.chips button{padding:6px 10px;background:transparent;color:var(--ink);border-color:var(--line)}.chips button.off{text-decoration:line-through;color:var(--bad);border-color:var(--bad)}.me{font-weight:700;color:var(--acc)}ol,ul{padding-left:20px}li{margin:6px 0}.check{display:flex;gap:8px;align-items:center}.check input{width:auto}</style>
+</head>
+<body>
+<main>
+<h1>Word Clash</h1>
+<p id="status" role="status">Loading the game...</p>
+
+<section id="welcome" hidden>
+<h2>Welcome</h2>
+<p>Guess the words your books and chats repeat the most, and beat the other players.</p>
+<label for="name">Your name (shown on the leaderboard)</label>
+<input id="name" maxlength="30">
+<p id="nameMsg" class="bad" role="status"></p>
+<div class="row"><button id="join">Continue</button></div>
+</section>
+
+<section id="rules" hidden>
+<h2>How the game works</h2>
+<ol>
+<li><b>Each round is one book or chat.</b> You see only its title.</li>
+<li><b>Type one word</b> you think appears in it again and again. You have 45 seconds and one try.</li>
+<li><b>More repeats, better score.</b> Your points depend on how your word's count compares with everyone else's.</li>
+<li><b>Same word, no points.</b> If another player picks your word, you both get 0 for that round.</li>
+</ol>
+<p><b>Example</b> with 3 players:</p>
+<table><thead><tr><th>Player</th><th>Word</th><th>Count</th><th>Points</th></tr></thead><tbody>
+<tr><td>Hana</td><td>kernel</td><td>40</td><td>3</td></tr>
+<tr><td>Yonas</td><td>memory</td><td>90</td><td>0</td></tr>
+<tr><td>Ruth</td><td>memory</td><td>90</td><td>0</td></tr></tbody></table>
+<p>Hana wins the round: "memory" was bigger, but two people said it.</p>
+<ul>
+<li>Filler words (the, is, of) and banned words don't work.</li>
+<li>"system" and "systems" count as the same word.</li>
+<li>Points can change while others play, because they may pick your word.</li>
+<li>After your last round you see the leaderboard and the top 10 words.</li>
+</ul>
+<div class="row"><button id="go">Start playing</button></div>
+</section>
+
+<section id="turn" hidden>
+<p id="info"></p><h2 id="title"></h2>
+<div class="big" id="clock">45</div>
+<form id="form">
+<label for="guess">Your word</label>
+<input id="guess" autocomplete="off" autocapitalize="off">
+<p id="msg" class="bad" role="status"></p>
+<div class="row"><button id="lock">Lock it in</button></div>
+</form>
+</section>
+
+<section id="after" hidden>
+<h2 id="afterTitle"></h2>
+<div class="big" id="afterPts"></div>
+<p id="afterText"></p>
+<div class="row"><button id="next">Next</button></div>
+</section>
+
+<div id="final" hidden>
+<section><h2 id="rank"></h2>
+<table><thead><tr><th>#</th><th>Player</th><th>Points</th><th>Rounds</th></tr></thead><tbody id="board"></tbody></table>
+<div class="row"><button class="alt" id="refresh">Refresh standings</button></div></section>
+<div id="tops"></div>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let db=null;
+try{if(SUPABASE_URL&&SUPABASE_KEY)db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);}catch(e){}
+async function rpc(fn,args){const{data,error}=await db.rpc(fn,args);if(error)throw new Error(error.message);return data;}
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
+function row(cells,cls){const tr=el("tr",undefined,cls);cells.forEach(c=>tr.appendChild(el("td",c)));return tr;}
+const STOP=new Set(("a about above after again against all also am an and any are aren as at be because been before being below between both but by can cannot could did didn do does doesn doing don down during each either even every few for from further get got had has hasn have haven having he her here hers herself him himself his how however i if in into is isn it its itself just let like ll may me might more most much must my myself no nor not now of off on once one only or other ought our ours ourselves out over own per re same shall she should shouldn so some such than that the their theirs them themselves then there these they this those through thus to too two under until up upon us use used using ve very via was wasn we were weren what when where whether which while who whom why will with within without won would wouldn you your yours yourself yourselves yes yeah ok okay pls please thanks thank hi hello hey lol im dont u ur guys bro one two three four five six seven eight nine ten first second figure chapter page example sticker photo video file message forwarded reply edited admin channel http https www com " +
+"እና ነው ላይ ውስጥ ግን ወደ ከ የ በ ለ ነበር እንደ ሁሉ ይህ ያ እኔ አንተ እሱ እሷ እኛ ናቸው አለ የለም ደግሞ ብቻ ጋር").split(" "));
+
+function norm(w){
+  w=w.toLowerCase().replace(/['’]s$/,"").replace(/['’]/g,"");
+  if(w.length>4&&w.endsWith("ies"))return w.slice(0,-3)+"y";
+  if(w.length>4&&/(sses|ches|shes|xes)$/.test(w))return w.slice(0,-2);
+  if(w.length>3&&w.endsWith("s")&&!/(ss|us|is)$/.test(w))return w.slice(0,-1);
+  return w;
+}
+const words=t=>t.match(/\p{L}[\p{L}\p{M}'’]*/gu)||[];
+function count(text){
+  const m=new Map();
+  for(const raw of words(text)){
+    const low=raw.toLowerCase().replace(/['’].*$/,""),k=norm(raw);
+    if(k.length<2||STOP.has(low)||STOP.has(k))continue;
+    m.set(k,(m.get(k)||0)+1);
+  }
+  return m;
+}
+function cleanChat(t){
+  return t.split("\n").map(l=>l
+    .replace(/^\s*.{1,60}?,?\s*\[[^\]]*\d{1,2}[:.]\d{2}[^\]]*\]\s*:?/,"")
+    .replace(/^\s*\[[^\]]*\d{1,2}:\d{2}[^\]]*\]\s*[^:]{1,60}:/,"")
+    .replace(/https?:\/\/\S+|t\.me\/\S+|@\w+|\+?\d[\d\s-]{7,}/g," ")).join("\n");
+}
+
+
+let token=null,myName="",rounds=[],cur=null,timer=null,busy=false;
+const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
+const show=id=>{["welcome","rules","turn","after","final"].forEach(s=>$(s).hidden=s!==id);$("status").textContent="";};
+const fail=e=>{$("status").textContent="Problem: "+e.message;};
+
+async function load(){rounds=await rpc("get_rounds",{p_token:token});return rounds;}
+async function start(){
+  if(!db){$("status").textContent="The game isn't set up yet.";return;}
+  token=store.get("wc-token");myName=store.get("wc-name")||"";
+  try{
+    if(token&&await load()){rounds.some(r=>!r.done)?show("rules"):await finalScreen();}
+    else{token=null;show("welcome");}
+  }catch(e){fail(e);}
+}
+$("join").onclick=async()=>{
+  $("join").disabled=true;$("nameMsg").textContent="";
+  try{
+    myName=$("name").value.trim();
+    token=await rpc("join_game",{p_name:myName});
+    store.set("wc-token",token);store.set("wc-name",myName);
+    await load();show("rules");
+  }catch(e){$("nameMsg").textContent=e.message;}
+  $("join").disabled=false;
+};
+async function next(){
+  try{await load();
+    cur=rounds.find(r=>!r.done);
+    if(!rounds.length){show("rules");$("status").textContent="No round is open yet. Check back soon.";return;}
+    cur?play():await finalScreen();
+  }catch(e){fail(e);}
+}
+$("go").onclick=next;$("next").onclick=next;
+function play(){
+  show("turn");busy=false;$("lock").disabled=false;
+  $("info").textContent="Round "+(rounds.indexOf(cur)+1)+" of "+rounds.length;
+  $("title").textContent=cur.title;$("guess").value="";$("msg").textContent="";
+  // the deadline survives a reload
+  const k="wc-end-"+token+cur.id;
+  const end=+store.get(k)||Date.now()+45000;store.set(k,end);
+  clearInterval(timer);
+  const tick=()=>{
+    const left=Math.ceil((end-Date.now())/1000);$("clock").textContent=Math.max(0,left);
+    if(left<=0){clearInterval(timer);send("");}
+  };
+  timer=setInterval(tick,250);tick();$("guess").focus();
+}
+$("form").onsubmit=e=>{
+  e.preventDefault();
+  const w=words($("guess").value);
+  if(w.length!==1){$("msg").textContent="Type exactly one word.";return;}
+  const k=norm(w[0]),low=w[0].toLowerCase();
+  if(k.length<2||STOP.has(low)||STOP.has(k)){$("msg").textContent="That's a filler word. Try another.";return;}
+  send(w[0]);
+};
+async function send(word){
+  if(busy)return;busy=true;$("lock").disabled=true;
+  try{
+    const r=await rpc("submit_word",{p_token:token,p_book:cur.id,p_word:word});
+    clearInterval(timer);
+    $("afterTitle").textContent=cur.title;
+    $("afterPts").textContent="+"+r.points;
+    $("afterText").textContent=!r.word?"Time ran out.":r.shared?'"'+r.word+'" appears '+r.n+" times, but someone else picked it too.":'"'+r.word+'" appears '+r.n+" times. Points can change as others play.";
+    show("after");
+  }catch(e){
+    $("msg").textContent=e.message;busy=false;$("lock").disabled=false;
+    // time is up and the word was refused: count the round as missed
+    if(word&&$("clock").textContent==="0")send("");
+  }
+}
+async function finalScreen(){
+  const[res,all]=await Promise.all([rpc("my_results",{p_token:token}),rpc("standings")]);
+  const at=all.findIndex(p=>p.name.toLowerCase()===myName.toLowerCase());
+  show("final");
+  $("rank").textContent=at<0?"Leaderboard":"You are #"+(at+1)+" of "+all.length;
+  $("board").replaceChildren(...all.map((p,i)=>row([i+1,p.name,p.points,p.rounds],i===at?"me":"")));
+  $("tops").replaceChildren(...res.map(r=>{
+    const s=el("section"),ol=el("ol");
+    s.append(el("h2",r.title),el("p",(r.word?"You said "+r.word+" ("+r.n+")":"You didn't answer")+", +"+r.points+(r.shared?" (shared word)":"")),el("p","Top 10 words you could have said:"),ol);
+    r.top.forEach(([w,n])=>ol.appendChild(el("li",w+" ("+n+")")));
+    return s;
+  }));
+}
+$("refresh").onclick=()=>next();
+start();
+</script>
+</body>
+</html>
