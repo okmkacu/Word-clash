@@ -4,25 +4,70 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Word Clash Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f4f5fb;--card:#fff;--ink:#161a2e;--mute:#5d6380;--line:#dfe1ee;--acc:#4338ca;--on:#fff;--bad:#b42318;--good:#067647}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1120;--card:#191c31;--ink:#eef0fb;--mute:#a3a8c3;--line:#2e3252;--acc:#a5b4fc;--on:#12132a;--bad:#ff9c91;--good:#6ce9a6}}
+:root{--bg:#f3f5f9;--card:#fff;--ink:#16202e;--mute:#5a6778;--line:#dde3ec;--acc:#ff9900;--accink:#a85a00;--on:#1a2433;--navy:#232f3e;--bad:#c0392b;--good:#0a7d4f;--tint:#fff1d6;--barc:#ffe3ad;--shadow:0 1px 2px rgba(20,30,50,.06),0 10px 28px rgba(20,30,50,.07)}
+@media (prefers-color-scheme:dark){:root{--bg:#0d151f;--card:#162130;--ink:#eef2f7;--mute:#9aa8ba;--line:#26364a;--accink:#ffb340;--navy:#0a1017;--bad:#ff8a7a;--good:#5be3a4;--tint:#2b2212;--barc:#3b2d13;--shadow:none}}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:16px}
-main{max-width:560px;margin:auto}h1{margin:0;font-size:2rem}h2{margin:0 0 8px;font-size:1.15rem}p{margin:6px 0;color:var(--mute)}
-section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
-label{display:block;margin:12px 0 4px;font-weight:600}
-input,textarea{width:100%;font:inherit;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink)}
-button{font:inherit;font-weight:600;padding:11px 16px;border-radius:9px;border:1px solid var(--acc);background:var(--acc);color:var(--on);cursor:pointer}
-button.alt{background:transparent;color:var(--acc)}button:disabled{opacity:.5}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line)}
-.bad{color:var(--bad)}.good{color:var(--good)}.big{font-size:2.4rem;font-weight:700;color:var(--acc)}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;max-height:260px;overflow:auto}.chips button{padding:6px 10px;background:transparent;color:var(--ink);border-color:var(--line)}.chips button.off{text-decoration:line-through;color:var(--bad);border-color:var(--bad)}.me{font-weight:700;color:var(--acc)}ol,ul{padding-left:20px}li{margin:6px 0}.check{display:flex;gap:8px;align-items:center}.check input{width:auto}</style>
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;padding:16px 16px 56px}
+main{max-width:520px;margin:auto}main.wide{max-width:780px}
+h1,h2{font-family:"Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.01em}
+.top{display:flex;align-items:center;gap:12px;margin:6px 0 20px}
+.logo{width:44px;height:44px;border-radius:13px;background:var(--acc);color:var(--on);display:grid;place-items:center;font:700 1.05rem "Space Grotesk",sans-serif;box-shadow:0 6px 16px rgba(255,153,0,.35)}
+h1{margin:0;font-size:1.65rem;line-height:1.1}
+.tag{margin-left:auto;font-size:.75rem;font-weight:700;padding:5px 12px;border-radius:99px;background:var(--navy);color:#fff}
+h2{margin:0 0 8px;font-size:1.25rem}
+p{margin:6px 0;color:var(--mute)}
+section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;margin:14px 0;box-shadow:var(--shadow);animation:rise .35s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+label{display:block;margin:14px 0 6px;font-weight:600;font-size:.92rem}
+input,textarea{width:100%;font:inherit;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);transition:border-color .15s,box-shadow .15s}
+input:focus,textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 4px rgba(255,153,0,.22)}
+input[type=file]{padding:10px}
+button{font:inherit;font-weight:700;padding:13px 22px;border-radius:12px;border:0;background:var(--acc);color:var(--on);cursor:pointer;transition:transform .1s,filter .15s}
+button:hover{filter:brightness(1.06)}button:active{transform:scale(.97)}button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+button.alt:hover{box-shadow:inset 0 0 0 1.5px var(--acc)}
+button.danger{color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.row button:only-child{flex:1}
+table{width:100%;border-collapse:collapse}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);text-align:left;padding:6px}
+td{padding:11px 6px;border-top:1px solid var(--line)}
+tr.me td{background:var(--tint);font-weight:700}
+tr.me td:first-child{border-radius:10px 0 0 10px}tr.me td:last-child{border-radius:0 10px 10px 0}
+.bad{color:var(--bad)}.good{color:var(--good)}
+ol,ul{padding-left:22px;color:var(--mute)}li{margin:8px 0}li b{color:var(--ink)}
+#status:not(:empty){padding:11px 15px;border-radius:12px;background:var(--tint);color:var(--ink);font-weight:600;position:sticky;top:8px;z-index:5}
+.dots{display:flex;gap:6px}.dots i{flex:1;height:6px;border-radius:9px;background:var(--line)}.dots i.done{background:var(--good)}.dots i.now{background:var(--acc)}
+#info{margin:12px 0 0;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--accink)}
+#title{font-size:1.6rem;line-height:1.25;margin:6px 0 4px}
+.timer{display:flex;align-items:center;gap:14px;margin:16px 0 4px}
+.bar{flex:1;height:12px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--acc);transform-origin:left;border-radius:99px;transition:transform .25s linear}
+.clock{font:700 2.1rem "Space Grotesk",sans-serif;min-width:2.3ch;text-align:right;font-variant-numeric:tabular-nums}
+#turn.urgent .bar i{background:var(--bad)}#turn.urgent .clock{color:var(--bad)}
+#guess{font-size:1.4rem;padding:17px;text-align:center;font-weight:600}
+.big{font:700 3.6rem/1 "Space Grotesk",sans-serif;color:var(--accink);margin:8px 0 12px;animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}
+#rank{font-size:1.7rem}
+.tops{list-style:none;padding:0;margin:10px 0 0;counter-reset:n}
+.tops li{counter-increment:n;display:flex;gap:10px;padding:10px 12px;border-radius:11px;margin:6px 0;color:var(--ink);background:linear-gradient(90deg,var(--barc) var(--w),transparent var(--w))}
+.tops li::before{content:counter(n);width:1.4em;font-weight:700;color:var(--mute)}
+.tops li span{flex:1}.tops li b{font-variant-numeric:tabular-nums}
+.tops li.mine{outline:2px solid var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0;max-height:260px;overflow:auto}
+.chips button{padding:6px 13px;font-size:.9rem;font-weight:600;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line);border-radius:99px}
+.chips button.off{text-decoration:line-through;color:var(--bad);box-shadow:inset 0 0 0 1.5px var(--bad)}
+.pill{display:inline-block;padding:4px 13px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--line);color:var(--mute)}
+.pill.on{background:rgba(10,125,79,.15);color:var(--good)}
+.check{display:flex;gap:10px;align-items:center;font-weight:600}.check input{width:auto;accent-color:var(--acc);transform:scale(1.25)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
-<main>
-<h1>Word Clash Admin</h1>
+<main class="wide">
+<div class="top"><span class="logo">WC</span><h1>Word Clash</h1><span class="tag">Admin</span></div>
 <p id="status" role="status"></p>
 <section id="login" hidden>
 <form id="loginForm">
@@ -33,7 +78,22 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px 4px;
 </section>
 <div id="panel" hidden>
 <section>
-<h2>Add a book or chat</h2>
+<h2>Add a question with data</h2>
+<p>For questions like "most common first name at AASTU" or "most common age in Ethiopia". You give the data and the game counts it. Only the counts are saved, not your raw list.</p>
+<label for="dq">Question players will see</label>
+<input id="dq" placeholder="What is the most common first name at AASTU?">
+<label for="dtitle">Short topic (optional)</label>
+<input id="dtitle" placeholder="AASTU names">
+<label for="dfile">Upload a CSV or TXT file</label>
+<input type="file" id="dfile" accept=".csv,.txt,text/csv,text/plain">
+<label for="ddata">Or paste the data</label>
+<textarea id="ddata" rows="5" placeholder="One item per line. Repeats are counted:&#10;Abebe&#10;Sara&#10;Abebe&#10;&#10;Or a table with counts, using a comma:&#10;25, 1830000&#10;26, 1790000"></textarea>
+<label class="check"><input type="checkbox" id="dfirst"> Use only the first word of each line (for first names)</label>
+<div class="row"><button class="alt" id="addData">Add question</button></div>
+<p>Make sure the data is real: players are scored against it.</p>
+</section>
+<section>
+<h2>Add a book or chat (most repeated word)</h2>
 <label for="pdf">Upload PDFs</label>
 <input type="file" id="pdf" accept="application/pdf,.pdf" multiple>
 <label for="chatTitle">Or a chat: title</label><input id="chatTitle" placeholder="Batch group chat">
@@ -44,7 +104,7 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px 4px;
 <div id="books"></div>
 <section><h2>Leaderboard</h2>
 <table><thead><tr><th>#</th><th>Player</th><th>Points</th><th></th></tr></thead><tbody id="board"></tbody></table>
-<div class="row"><button class="alt" id="refresh">Refresh</button><button class="alt" id="reset">Reset all players</button><button class="alt" id="out">Sign out</button></div>
+<div class="row"><button class="alt" id="refresh">Refresh</button><button class="alt danger" id="reset">Reset all players</button><button class="alt" id="out">Sign out</button></div>
 </section>
 </div>
 </main>
@@ -96,7 +156,7 @@ async function setSource(text,title){
   if(m.size<10){say(title+": not enough words (a scanned PDF won't work).");return;}
   const top=[...m].sort((a,b)=>b[1]-a[1]).slice(0,3000);
   const banned=[...new Set(words(title).map(norm))];
-  await rpc("admin_add",{p_title:title,p_words:Object.fromEntries(top),p_banned:banned});
+  await rpc("admin_add",{p_title:title,p_words:Object.fromEntries(top),p_banned:banned,p_question:"",p_kind:"text"});
   say("Added: "+title);await refresh();
 }
 async function readPdf(file){
@@ -127,9 +187,37 @@ async function readPdf(file){
 $("pdf").onchange=guard(async e=>{for(const f of [...e.target.files])await readPdf(f);e.target.value="";});
 $("useChat").onclick=guard(async()=>{await setSource(cleanChat($("chat").value),$("chatTitle").value.trim()||"Group chat");});
 
+function parseList(text,first){
+  const m=new Map();
+  const lines=text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  if(lines.length&&/[,;\t]\s*(count|total|number|frequency|freq|n|population)\s*$/i.test(lines[0]))lines.shift();
+  for(const line of lines){
+    let v=line,c=1;
+    const x=line.match(/^(.*?)[\t;,]\s*(\d[\d\s.,]*)$/);
+    if(x&&x[1].trim()){v=x[1];const n=Math.round(parseFloat(x[2].replace(/[\s,]/g,"")));if(n>=1)c=n;}
+    v=v.replace(/^["'\s]+|["'\s]+$/g,"").replace(/\s+/g," ").toLowerCase();
+    if(first)v=v.split(" ")[0].replace(/[^\p{L}\p{M}\p{N}'’-]/gu,"");
+    if(!v||v.length>40)continue;
+    m.set(v,(m.get(v)||0)+c);
+  }
+  return m;
+}
+$("dfile").onchange=guard(async e=>{const f=e.target.files[0];if(f)$("ddata").value=await f.text();});
+$("addData").onclick=guard(async()=>{
+  const q=$("dq").value.trim();
+  if(!q){say("Write the question first.");return;}
+  const m=parseList($("ddata").value,$("dfirst").checked);
+  if(m.size<3){say("Need at least 3 different answers in the data.");return;}
+  const top=[...m].sort((a,b)=>b[1]-a[1]).slice(0,5000);
+  await rpc("admin_add",{p_title:$("dtitle").value.trim()||q.slice(0,60),p_words:Object.fromEntries(top),p_banned:[],p_question:q,p_kind:"list"});
+  say("Added: "+q+" ("+m.size+" different answers). Check it below, then tick Players can see this and Save.");
+  $("dq").value="";$("dtitle").value="";$("ddata").value="";$("dfile").value="";await refresh();
+});
+
 function card(b){
   const s=el("section"),banned=new Set(b.banned);
   const title=el("input");title.value=b.title;
+  const qi=el("input");qi.value=b.question||"";
   const on=el("input");on.type="checkbox";on.checked=b.active;
   const onL=el("label",undefined,"check");onL.append(on,"Players can see this");
   const chips=el("div",undefined,"chips");
@@ -146,12 +234,12 @@ function card(b){
   };
   find.oninput=draw;draw();
   const note=el("p",flash[b.id]||"","good");note.setAttribute("role","status");
-  const save=el("button","Save"),del=el("button","Delete","alt");
+  const save=el("button","Save"),del=el("button","Delete","alt danger");
   save.onclick=async()=>{
     note.className="";note.textContent="Saving...";save.disabled=true;
     try{
-    words(add.value).forEach(w=>banned.add(norm(w)));
-    await rpc("admin_save",{p_id:b.id,p_title:title.value.trim()||b.title,p_banned:[...banned],p_active:on.checked});
+    (b.kind==="list"?add.value.split(/[,\n]/).map(x=>x.trim().toLowerCase().replace(/\s+/g," ")).filter(Boolean):words(add.value).map(norm)).forEach(w=>banned.add(w));
+    await rpc("admin_save",{p_id:b.id,p_title:title.value.trim()||b.title,p_banned:[...banned],p_active:on.checked,p_question:qi.value.trim()});
     flash[b.id]=on.checked?"Saved. Players can see this now: open the player link to play.":"Saved, but hidden. Tick “Players can see this” and press Save to start.";
     await refresh();
     }catch(e){note.className="bad";note.textContent="Not saved: "+e.message;save.disabled=false;}
@@ -162,7 +250,7 @@ function card(b){
     await rpc("admin_delete",{p_id:b.id});await refresh();
   });
   const r=el("div",undefined,"row");r.append(save,del);
-  s.append(el("label","Title"),title,onL,el("p","Tap a word to ban it (struck out = banned)."),find,chips,add,r,note);
+  s.append(el("p",(b.active?"● Visible to players · ":"○ Hidden · ")+(b.kind==="list"?"Data question":"Most repeated word"),"pill"+(b.active?" on":"")),el("label","Title"),title,el("label","Question players see"+(b.kind==="list"?"":" (optional)")),qi,onL,el("p","Tap a word to ban it (struck out = banned)."),find,chips,add,r,note);
   return s;
 }
 async function refresh(){
@@ -172,7 +260,7 @@ async function refresh(){
   const names=new Set(all.map(p=>p.name));
   const rows=all.concat(players.filter(p=>!names.has(p.name)).map(p=>({name:p.name,points:0})));
   $("board").replaceChildren(...rows.map((p,i)=>{
-    const tr=row([i+1,p.name,p.points]),td=el("td"),x=el("button","Remove","alt");
+    const tr=row([i+1,p.name,p.points]),td=el("td"),x=el("button","Remove","alt danger");
     x.onclick=guard(async()=>{await rpc("admin_remove",{p_id:ids.get(p.name)});await refresh();});
     td.appendChild(x);tr.appendChild(td);return tr;
   }));
