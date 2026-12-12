@@ -27,7 +27,7 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px 4px;
 
 <section id="welcome" hidden>
 <h2>Welcome</h2>
-<p>Guess the words your books and chats repeat the most, and beat the other players.</p>
+<p>Each round asks what is most common: a word in a book, a name, an age. Guess better than the other players.</p>
 <label for="name">Your name (shown on the leaderboard)</label>
 <input id="name" maxlength="30">
 <p id="nameMsg" class="bad" role="status"></p>
@@ -37,22 +37,22 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px 4px;
 <section id="rules" hidden>
 <h2>How the game works</h2>
 <ol>
-<li><b>Each round is one book or chat.</b> You see only its title.</li>
-<li><b>Type one word</b> you think appears in it again and again. You have 45 seconds and one try.</li>
-<li><b>More repeats, better score.</b> Your points depend on how your word's count compares with everyone else's.</li>
-<li><b>Same word, no points.</b> If another player picks your word, you both get 0 for that round.</li>
+<li><b>Every round is a question</b> whose answer repeats in real data. For example: "What is the most common first name at AASTU?" or "Which word appears most in this book?"</li>
+<li><b>Give one answer.</b> You have 45 seconds and one try. Capital letters don't matter.</li>
+<li><b>The more common your answer, the more points.</b> The game counts how many times your answer appears in the data and ranks all the players.</li>
+<li><b>Same answer, no points.</b> If another player gives your exact answer, you both get 0 for that round, even if it was the most common one. So think one step ahead.</li>
 </ol>
-<p><b>Example</b> with 3 players:</p>
-<table><thead><tr><th>Player</th><th>Word</th><th>Count</th><th>Points</th></tr></thead><tbody>
-<tr><td>Hana</td><td>kernel</td><td>40</td><td>3</td></tr>
-<tr><td>Yonas</td><td>memory</td><td>90</td><td>0</td></tr>
-<tr><td>Ruth</td><td>memory</td><td>90</td><td>0</td></tr></tbody></table>
-<p>Hana wins the round: "memory" was bigger, but two people said it.</p>
+<p><b>Example</b> with 3 players (made-up numbers), question "most common age":</p>
+<table><thead><tr><th>Player</th><th>Answer</th><th>Count</th><th>Points</th></tr></thead><tbody>
+<tr><td>Hana</td><td>24</td><td>90</td><td>3</td></tr>
+<tr><td>Yonas</td><td>22</td><td>120</td><td>0</td></tr>
+<tr><td>Ruth</td><td>22</td><td>120</td><td>0</td></tr></tbody></table>
+<p>Hana wins the round: 22 was more common, but two people said it.</p>
 <ul>
-<li>Filler words (the, is, of) and banned words don't work.</li>
-<li>"system" and "systems" count as the same word.</li>
-<li>Points can change while others play, because they may pick your word.</li>
-<li>After your last round you see the leaderboard and the top 10 words.</li>
+<li>If your answer is not in the data at all, you get 0 points.</li>
+<li>In word rounds, filler words (the, is, of) and banned words don't work, and "system" and "systems" count as one word.</li>
+<li>Points can change while others play, because they may pick your answer.</li>
+<li>After your last round you see the leaderboard and the top 10 answers for every round.</li>
 </ul>
 <div class="row"><button id="go">Start playing</button></div>
 </section>
@@ -123,6 +123,7 @@ let token=null,myName="",rounds=[],cur=null,timer=null,busy=false;
 const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
 const show=id=>{["welcome","rules","turn","after","final"].forEach(s=>$(s).hidden=s!==id);$("status").textContent="";};
 const fail=e=>{$("status").textContent="Problem: "+e.message;};
+const cap=(w,k)=>k==="list"?(w||"").replace(/(^|\s)\S/g,c=>c.toUpperCase()):w;
 
 async function load(){rounds=await rpc("get_rounds",{p_token:token});return rounds;}
 async function start(){
@@ -153,8 +154,8 @@ async function next(){
 $("go").onclick=next;$("next").onclick=next;
 function play(){
   show("turn");busy=false;$("lock").disabled=false;
-  $("info").textContent="Round "+(rounds.indexOf(cur)+1)+" of "+rounds.length;
-  $("title").textContent=cur.title;$("guess").value="";$("msg").textContent="";
+  $("info").textContent="Round "+(rounds.indexOf(cur)+1)+" of "+rounds.length+(cur.question?" · "+cur.title:"");
+  $("title").textContent=cur.question||("Which word appears most often in: "+cur.title);$("guess").value="";$("guess").placeholder=cur.kind==="list"?"Your answer":"One word";$("msg").textContent="";
   // the deadline survives a reload
   const k="wc-end-"+token+cur.id;
   const end=+store.get(k)||Date.now()+45000;store.set(k,end);
@@ -167,6 +168,12 @@ function play(){
 }
 $("form").onsubmit=e=>{
   e.preventDefault();
+  if(cur.kind==="list"){
+    const v=$("guess").value.trim().replace(/\s+/g," ");
+    if(!v){$("msg").textContent="Type your answer.";return;}
+    if(v.length>40){$("msg").textContent="Too long: 40 characters at most.";return;}
+    send(v);return;
+  }
   const w=words($("guess").value);
   if(w.length!==1){$("msg").textContent="Type exactly one word.";return;}
   const k=norm(w[0]),low=w[0].toLowerCase();
@@ -177,10 +184,11 @@ async function send(word){
   if(busy)return;busy=true;$("lock").disabled=true;
   try{
     const r=await rpc("submit_word",{p_token:token,p_book:cur.id,p_word:word});
+    r.word=cap(r.word,cur.kind);
     clearInterval(timer);
     $("afterTitle").textContent=cur.title;
     $("afterPts").textContent="+"+r.points;
-    $("afterText").textContent=!r.word?"Time ran out.":r.shared?'"'+r.word+'" appears '+r.n+" times, but someone else picked it too.":'"'+r.word+'" appears '+r.n+" times. Points can change as others play.";
+    $("afterText").textContent=!r.word?"Time ran out.":r.n===0?'"'+r.word+'" is not in the data, so 0 points.':r.shared?'"'+r.word+'" appears '+r.n+" times, but someone else picked it too.":'"'+r.word+'" appears '+r.n+" times. Points can change as others play.";
     show("after");
   }catch(e){
     $("msg").textContent=e.message;busy=false;$("lock").disabled=false;
@@ -196,8 +204,8 @@ async function finalScreen(){
   $("board").replaceChildren(...all.map((p,i)=>row([i+1,p.name,p.points,p.rounds],i===at?"me":"")));
   $("tops").replaceChildren(...res.map(r=>{
     const s=el("section"),ol=el("ol");
-    s.append(el("h2",r.title),el("p",(r.word?"You said "+r.word+" ("+r.n+")":"You didn't answer")+", +"+r.points+(r.shared?" (shared word)":"")),el("p","Top 10 words you could have said:"),ol);
-    r.top.forEach(([w,n])=>ol.appendChild(el("li",w+" ("+n+")")));
+    s.append(el("h2",r.question||r.title),el("p",(r.word?"You said "+cap(r.word,r.kind)+" ("+r.n+")":"You didn't answer")+", +"+r.points+(r.shared?" (shared answer)":"")),el("p","Top 10 answers you could have given:"),ol);
+    r.top.forEach(([w,n])=>ol.appendChild(el("li",cap(w,r.kind)+" ("+n+")")));
     return s;
   }));
 }
