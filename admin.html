@@ -62,6 +62,8 @@ ol,ul{padding-left:22px;color:var(--mute)}li{margin:8px 0}li b{color:var(--ink)}
 .pill{display:inline-block;padding:4px 13px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--line);color:var(--mute)}
 .pill.on{background:rgba(10,125,79,.15);color:var(--good)}
 .check{display:flex;gap:10px;align-items:center;font-weight:600}.check input{width:auto;accent-color:var(--acc);transform:scale(1.25)}
+select{width:100%;font:inherit;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 4px rgba(255,153,0,.22)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -79,7 +81,7 @@ ol,ul{padding-left:22px;color:var(--mute)}li{margin:8px 0}li b{color:var(--ink)}
 <div id="panel" hidden>
 <section>
 <h2>Add a question with data</h2>
-<p>For questions like "most common first name at AASTU" or "most common age in Ethiopia". You give the data and the game counts it. Only the counts are saved, not your raw list.</p>
+<p>For questions like "most common first name at AASTU" or "most common age in Ethiopia". You give the data and the game counts it. Only the counts are saved, not your raw list. A CSV with columns works too: upload it and pick the column to count.</p>
 <label for="dq">Question players will see</label>
 <input id="dq" placeholder="What is the most common first name at AASTU?">
 <label for="dtitle">Short topic (optional)</label>
@@ -88,7 +90,16 @@ ol,ul{padding-left:22px;color:var(--mute)}li{margin:8px 0}li b{color:var(--ink)}
 <input type="file" id="dfile" accept=".csv,.txt,text/csv,text/plain">
 <label for="ddata">Or paste the data</label>
 <textarea id="ddata" rows="5" placeholder="One item per line. Repeats are counted:&#10;Abebe&#10;Sara&#10;Abebe&#10;&#10;Or a table with counts, using a comma:&#10;25, 1830000&#10;26, 1790000"></textarea>
-<label class="check"><input type="checkbox" id="dfirst"> Use only the first word of each line (for first names)</label>
+<label class="check" id="dfirstL"><input type="checkbox" id="dfirst"> Use only the first word of each line (for first names)</label>
+<div id="tbl" hidden>
+<p>Your file has columns. Choose what to count.</p>
+<label for="col">Column to count</label><select id="col"></select>
+<label for="part">Which part of the value</label>
+<select id="part"><option value="all">Whole value</option><option value="first">First word (first name)</option><option value="second">Second word (father's name)</option><option value="last">Last word</option></select>
+<label for="fcol">Only count rows where (optional)</label>
+<select id="fcol"></select><select id="fval" style="margin-top:8px"></select>
+<p id="preview" role="status"></p>
+</div>
 <div class="row"><button class="alt" id="addData">Add question</button></div>
 <p>Make sure the data is real: players are scored against it.</p>
 </section>
@@ -96,8 +107,11 @@ ol,ul{padding-left:22px;color:var(--mute)}li{margin:8px 0}li b{color:var(--ink)}
 <h2>Add a book or chat (most repeated word)</h2>
 <label for="pdf">Upload PDFs</label>
 <input type="file" id="pdf" accept="application/pdf,.pdf" multiple>
-<label for="chatTitle">Or a chat: title</label><input id="chatTitle" placeholder="Batch group chat">
-<label for="chat">Chat text</label><textarea id="chat" rows="4"></textarea>
+<label for="tgfile">Upload a Telegram export (messages.html or result.json)</label>
+<input type="file" id="tgfile" accept=".html,.htm,.json" multiple>
+<p>Select all the files of one chat together, for example messages.html and messages2.html. Only the message text is used, not names or dates.</p>
+<label for="chatTitle">Chat title (for Telegram export or pasted chat)</label><input id="chatTitle" placeholder="Batch group chat">
+<label for="chat">Or paste chat text</label><textarea id="chat" rows="4"></textarea>
 <div class="row"><button class="alt" id="useChat">Add chat</button></div>
 <p>New items start hidden. Check the words, then switch "Players can see this" on.</p>
 </section>
@@ -202,16 +216,92 @@ function parseList(text,first){
   }
   return m;
 }
-$("dfile").onchange=guard(async e=>{const f=e.target.files[0];if(f)$("ddata").value=await f.text();});
+function parseCSV(t){
+  t=t.replace(/^﻿/,"");
+  const h=t.split(/\r?\n/,1)[0],tabs=(h.match(/\t/g)||[]).length,semi=(h.match(/;/g)||[]).length,com=(h.match(/,/g)||[]).length;
+  const d=tabs>0&&tabs>=com?"\t":semi>com?";":",";
+  const rows=[];let row=[],cur="",q=false;
+  for(let i=0;i<t.length;i++){
+    const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=c;}
+    else if(c==='"')q=true;
+    else if(c===d){row.push(cur);cur="";}
+    else if(c==="\n"||c==="\r"){if(c==="\r"&&t[i+1]==="\n")i++;row.push(cur);cur="";if(row.some(x=>x.trim()))rows.push(row);row=[];}
+    else cur+=c;
+  }
+  row.push(cur);if(row.some(x=>x.trim()))rows.push(row);
+  return rows;
+}
+let tbl=null;
+function opts(sel,list,blank){sel.replaceChildren(...(blank?[new Option(blank,"")]:[]).concat(list.map((x,i)=>new Option(x,String(i)))));}
+function analyze(){
+  const text=$("ddata").value,rows=text.trim()?parseCSV(text):[],h=rows[0]||[];
+  const isT=rows.length>=3&&h.every(x=>/\p{L}/u.test(x))&&(h.length>=3||rows.slice(1,20).some(r=>!/^[\d\s.,]+$/.test(r[1]||"")));
+  tbl=isT?{head:h.map(x=>x.trim()),rows:rows.slice(1)}:null;
+  $("tbl").hidden=!tbl;$("dfirstL").hidden=!!tbl;
+  if(!tbl)return;
+  opts($("col"),tbl.head);opts($("fcol"),tbl.head,"No filter");
+  const ni=tbl.head.findIndex(x=>/name/i.test(x));
+  $("col").value=String(ni>=0?ni:0);$("part").value=ni>=0?"first":"all";
+  fillVals();
+}
+function fillVals(){
+  const i=$("fcol").value;$("fval").hidden=i==="";
+  if(i!==""){
+    const vals=[...new Set(tbl.rows.map(r=>(r[+i]||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).slice(0,300);
+    $("fval").replaceChildren(...vals.map(v=>new Option(v,v)));
+  }
+  preview();
+}
+function tableMap(){
+  const ci=+$("col").value,fi=$("fcol").value,fv=$("fval").value,part=$("part").value,m=new Map();
+  for(const r of tbl.rows){
+    if(fi!==""&&(r[+fi]||"").trim()!==fv)continue;
+    let v=(r[ci]||"").trim().replace(/\s+/g," ").toLowerCase();
+    if(part!=="all"){const t=v.split(" ");v=part==="first"?t[0]:part==="second"?(t[1]||""):t[t.length-1];v=v.replace(/[^\p{L}\p{M}\p{N}'’-]/gu,"");}
+    if(!v||v.length>40)continue;
+    m.set(v,(m.get(v)||0)+1);
+  }
+  return m;
+}
+function preview(){
+  const m=tableMap(),total=[...m.values()].reduce((a,b)=>a+b,0);
+  $("preview").textContent=total+" rows counted, "+m.size+" different answers. Top: "+[...m].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([w,n])=>w+" "+n).join(", ");
+}
+$("ddata").oninput=analyze;
+$("fcol").onchange=fillVals;$("col").onchange=preview;$("part").onchange=preview;$("fval").onchange=preview;
+$("dfile").onchange=guard(async e=>{const f=e.target.files[0];if(f){$("ddata").value=await f.text();analyze();}});
+
+async function tgText(file){
+  const raw=await file.text();
+  if(/\.json$/i.test(file.name)||raw.trimStart().startsWith("{")){
+    const j=JSON.parse(raw),out=[];
+    const take=m=>{if(m&&m.type==="message"){const t=m.text;out.push(typeof t==="string"?t:Array.isArray(t)?t.map(x=>typeof x==="string"?x:(x&&x.text)||"").join(""):"");}};
+    if(Array.isArray(j.messages))j.messages.forEach(take);
+    if(j.chats&&Array.isArray(j.chats.list))j.chats.list.forEach(c=>(c.messages||[]).forEach(take));
+    return{text:out.join("\n"),name:j.name||""};
+  }
+  const d=new DOMParser().parseFromString(raw,"text/html"),n=d.querySelector(".page_header .text.bold");
+  return{text:[...d.querySelectorAll(".message .text")].map(e=>e.textContent).join("\n"),name:n?n.textContent.trim():""};
+}
+$("tgfile").onchange=guard(async e=>{
+  const files=[...e.target.files];if(!files.length)return;
+  say("Reading Telegram export...");
+  let text="",name="";
+  for(const f of files){const r=await tgText(f);text+=r.text+"\n";name=name||r.name;}
+  e.target.value="";
+  text=text.replace(/https?:\/\/\S+|t\.me\/\S+|@\w+|\+?\d[\d\s-]{7,}/g," ");
+  await setSource(text,$("chatTitle").value.trim()||name||"Telegram chat");
+});
 $("addData").onclick=guard(async()=>{
   const q=$("dq").value.trim();
   if(!q){say("Write the question first.");return;}
-  const m=parseList($("ddata").value,$("dfirst").checked);
+  const m=tbl?tableMap():parseList($("ddata").value,$("dfirst").checked);
   if(m.size<3){say("Need at least 3 different answers in the data.");return;}
   const top=[...m].sort((a,b)=>b[1]-a[1]).slice(0,5000);
   await rpc("admin_add",{p_title:$("dtitle").value.trim()||q.slice(0,60),p_words:Object.fromEntries(top),p_banned:[],p_question:q,p_kind:"list"});
   say("Added: "+q+" ("+m.size+" different answers). Check it below, then tick Players can see this and Save.");
-  $("dq").value="";$("dtitle").value="";$("ddata").value="";$("dfile").value="";await refresh();
+  $("dq").value="";$("dtitle").value="";$("ddata").value="";$("dfile").value="";analyze();await refresh();
 });
 
 function card(b){
