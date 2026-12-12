@@ -111,7 +111,7 @@ select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 4px rgba(255,
 <input type="file" id="tgfile" accept=".html,.htm,.json" multiple>
 <p>Select all the files of one chat together, for example messages.html and messages2.html. Only the message text is used, not names or dates.</p>
 <label for="chatTitle">Chat title (for Telegram export or pasted chat)</label><input id="chatTitle" placeholder="Batch group chat">
-<label for="chat">Or paste chat text</label><textarea id="chat" rows="4"></textarea>
+<label for="chat">Or paste chat text (not advised for Telegram: copying the page counts each sender's name on every message, so use the upload above)</label><textarea id="chat" rows="4"></textarea>
 <div class="row"><button class="alt" id="useChat">Add chat</button></div>
 <p>New items start hidden. Check the words, then switch "Players can see this" on.</p>
 </section>
@@ -171,7 +171,7 @@ async function setSource(text,title){
   const top=[...m].sort((a,b)=>b[1]-a[1]).slice(0,3000);
   const banned=[...new Set(words(title).map(norm))];
   await rpc("admin_add",{p_title:title,p_words:Object.fromEntries(top),p_banned:banned,p_question:"",p_kind:"text"});
-  say("Added: "+title);await refresh();
+  say("Added: "+title+". Top words: "+[...m].filter(([w])=>!banned.includes(w)).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([w,n])=>w+" "+n).join(", "));await refresh();
 }
 async function readPdf(file){
   const id=loadId;
